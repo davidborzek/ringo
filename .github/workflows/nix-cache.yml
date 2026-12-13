@@ -64,7 +64,7 @@ jobs:
       # Determinate Nix since 2026-01-01.
       - uses: cachix/install-nix-action@v32
 
-      - uses: cachix/cachix-action@v17
+      - uses: cachix/cachix-action@v18
         with:
           name: ringo
           # Absent on a fork, where this workflow cannot run anyway (it has no

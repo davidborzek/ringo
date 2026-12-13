@@ -169,7 +169,7 @@ jobs:
       # is fetched instead of rebuilt — which happens more often than the path
       # filter suggests, because the Renovate relock re-triggers this workflow
       # on content it has already seen.
-      - uses: cachix/cachix-action@v17
+      - uses: cachix/cachix-action@v18
         with:
           name: ringo
 

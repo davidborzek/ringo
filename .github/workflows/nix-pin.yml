@@ -80,7 +80,7 @@ jobs:
 
       - uses: cachix/install-nix-action@v32
 
-      - uses: cachix/cachix-action@v17
+      - uses: cachix/cachix-action@v18
         with:
           name: ringo
           # Required here, unlike the read-only use in nix.yml: pinning writes.
