@@ -3,16 +3,16 @@
     "baresip": {
       "flake": false,
       "locked": {
-        "lastModified": 1793822005,
-        "narHash": "sha256-cwNlErJjG0XlvRHQ6v14/tttjBfsbS+iR0NxFKIlQhc=",
+        "lastModified": 1796730765,
+        "narHash": "sha256-8ujrN5uOyqRadX9K7Y7BYYYkLuz56F2FWuN3Vv0wIdA=",
         "owner": "baresip",
         "repo": "baresip",
-        "rev": "8a4f18c1c1b5331daa026236dcdd108deff601e8",
+        "rev": "96a5de241db5f6a57fab30e8b73f9f54bdf9be53",
         "type": "github"
       },
       "original": {
         "owner": "baresip",
-        "ref": "v4.13.0",
+        "ref": "v4.14.0",
         "repo": "baresip",
         "type": "github"
       }
@@ -36,16 +36,16 @@
     "re": {
       "flake": false,
       "locked": {
-        "lastModified": 1793820702,
-        "narHash": "sha256-ns1MnNbSj+63f2ZfQwhRATO0TXPaf9NftppCNp4Ms98=",
+        "lastModified": 1796730552,
+        "narHash": "sha256-OuX3ljB20egd2N0yED2nFTjKXRAsmDeFtlfEtqmlzHw=",
         "owner": "baresip",
         "repo": "re",
-        "rev": "b827bcaf55a18be141ca7bcee1e22872a3a29656",
+        "rev": "7e18b65d09696a1b0418888d82be2e44e2917af6",
         "type": "github"
       },
       "original": {
         "owner": "baresip",
-        "ref": "v4.13.0",
+        "ref": "v4.14.0",
         "repo": "re",
         "type": "github"
       }
