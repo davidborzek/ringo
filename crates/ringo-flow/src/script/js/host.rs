@@ -14,7 +14,8 @@ use crate::engine::{ScenarioInfo, ScenarioResult, ScriptHost, TopLevel};
 use rquickjs::loader::{ImportAttributes, Loader, Resolver};
 use rquickjs::module::Declared;
 use rquickjs::{
-    AsyncContext, AsyncRuntime, Ctx as JsCtx, Error as JsError, Function, Module, Persistent, Value,
+    AsyncContext, AsyncRuntime, Ctx as JsCtx, Error as JsError, Function, JobError, Module,
+    Persistent, Value,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -158,6 +159,29 @@ impl JsHost {
                 }
             }),
         )
+        .unwrap_or_else(|job| Err(self.format_job_error(job)))
+    }
+
+    /// Rethrow a failed queued job's exception in the context, so it is reported
+    /// through the same paths as an exception from the closure itself.
+    fn with_job_error<R>(
+        &self,
+        job: JobError,
+        report: impl for<'js> FnOnce(&JsCtx<'js>, JsError) -> R,
+    ) -> R {
+        futures_executor::block_on(self.context.with(|ctx| {
+            let err = match job.into_value(&ctx) {
+                Ok(exception) => ctx.throw(exception),
+                Err(e) => e,
+            };
+            report(&ctx, err)
+        }))
+    }
+
+    fn format_job_error(&self, job: JobError) -> String {
+        self.with_job_error(job, |ctx, e| {
+            super::dsl::core::format_exception(ctx, e, &self.label)
+        })
     }
 }
 
@@ -179,7 +203,8 @@ impl ScriptHost for JsHost {
                         .map_err(|e| super::dsl::core::format_exception(&ctx, e, &label)),
                     Err(e) => Err(super::dsl::core::format_exception(&ctx, e, &label)),
                 }
-            }));
+            }))
+            .unwrap_or_else(|job| Err(self.format_job_error(job)));
 
         let scenarios = self.registry.infos();
         if scenarios.is_empty() {
@@ -242,6 +267,11 @@ impl ScriptHost for JsHost {
             }
             result
         }))
+        .unwrap_or_else(|job| {
+            self.with_job_error(job, |ctx, e| {
+                super::dsl::scenario::classify_scenario_error(ctx, e, &self.label)
+            })
+        })
     }
 }
 
