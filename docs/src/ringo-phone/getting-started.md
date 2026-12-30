@@ -59,7 +59,7 @@ Releases are tagged per crate, so `ringo-phone-v0.14.0` is the tag for the phone
 The flake at that tag still provides `ringo-flow` and `ringo-mcp` too, in whatever
 version that commit carried.
 
-**Pre-built binaries** for Linux and macOS (x86\_64 + arm64) are on the
+**Pre-built binaries** for Linux and macOS (arm64) are on the
 [releases page](https://github.com/davidborzek/ringo/releases) — download,
 extract and put `ringo` on your `$PATH`.
 

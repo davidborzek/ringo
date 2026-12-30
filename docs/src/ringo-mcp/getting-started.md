@@ -28,7 +28,7 @@ instead of a long build; see [ringo-phone's install notes](../ringo-phone/gettin
 for NixOS settings and pinning a released version
 (`github:davidborzek/ringo/ringo-mcp-v<version>#ringo-mcp`).
 
-**Pre-built binaries** for Linux and macOS (x86\_64 + arm64) are on the
+**Pre-built binaries** for Linux and macOS (arm64) are on the
 [releases page](https://github.com/davidborzek/ringo/releases) — download,
 extract and put `ringo-mcp` on your `$PATH`.
 
