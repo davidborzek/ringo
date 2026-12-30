@@ -69,21 +69,7 @@
 - [MockResponder](https://davidborzek.github.io/ringo/ringo-flow/js-api/type-aliases/MockResponder.html)
 - [ScenarioBody](https://davidborzek.github.io/ringo/ringo-flow/js-api/type-aliases/ScenarioBody.html)
 - [ScenarioEachBody](https://davidborzek.github.io/ringo/ringo-flow/js-api/type-aliases/ScenarioEachBody.html)
-- [Rhai frontend (deprecated)](https://davidborzek.github.io/ringo/ringo-flow/rhai.html)
-- [API reference (Rhai)](https://davidborzek.github.io/ringo/ringo-flow/api/index.html)
-- [Scenario structure](https://davidborzek.github.io/ringo/ringo-flow/api/scenario-structure.html)
-- [Flow and timing](https://davidborzek.github.io/ringo/ringo-flow/api/flow-and-timing.html)
-- [Agents](https://davidborzek.github.io/ringo/ringo-flow/api/agents.html)
-- [Peer](https://davidborzek.github.io/ringo/ringo-flow/api/peer.html)
-- [CallQuality](https://davidborzek.github.io/ringo/ringo-flow/api/callquality.html)
-- [Call state](https://davidborzek.github.io/ringo/ringo-flow/api/call-state.html)
-- [AudioSpec](https://davidborzek.github.io/ringo/ringo-flow/api/audiospec.html)
-- [Assertions and matchers](https://davidborzek.github.io/ringo/ringo-flow/api/assertions-and-matchers.html)
-- [HTTP](https://davidborzek.github.io/ringo/ringo-flow/api/http.html)
-- [HTTP mock server](https://davidborzek.github.io/ringo/ringo-flow/api/http-mock-server.html)
-- [Mock request](https://davidborzek.github.io/ringo/ringo-flow/api/mock-request.html)
-- [Environment](https://davidborzek.github.io/ringo/ringo-flow/api/environment.html)
-- [Utilities](https://davidborzek.github.io/ringo/ringo-flow/api/utilities.html)
+- [Migrating from Rhai](https://davidborzek.github.io/ringo/ringo-flow/rhai.html)
 
 ## ringo-mcp
 
@@ -96,4 +82,3 @@
 ## Machine-readable
 
 - [ringo-flow TypeScript definitions](https://davidborzek.github.io/ringo/ringo-flow/ringo-flow.d.ts): the full scenario API as a `.d.ts` (types for editors and agents)
-- [ringo-flow Rhai type definitions](https://davidborzek.github.io/ringo/ringo-flow/ringo-flow.d.rhai): the same API for the deprecated Rhai frontend (`.d.rhai`)

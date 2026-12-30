@@ -23,7 +23,7 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc;
 
 /// The per-file env map (`--env-file` + sibling `<stem>.env`), mutable so
-/// `loadEnv(...)` can extend it at run time (mirrors the rhai frontend).
+/// `loadEnv(...)` can extend it at run time.
 pub type EnvVars = Arc<Mutex<HashMap<String, String>>>;
 
 /// Scenarios registered during the top-level pass: their metadata plus the
@@ -143,10 +143,10 @@ impl JsHost {
         })
     }
 
-    /// Parse-check the entry module without evaluating it — mirrors the rhai
-    /// frontend's compile-only `check`: `Module::declare` surfaces syntax errors but
-    /// runs no top-level code, so `env(...)`/`scenario(...)`/`import` never fire and
-    /// neither env vars nor baresip are needed. The declared module is discarded.
+    /// Parse-check the entry module without evaluating it: `Module::declare`
+    /// surfaces syntax errors but runs no top-level code, so `env(...)`/`scenario(...)`/
+    /// `import` never fire and neither env vars nor baresip are needed. The declared
+    /// module is discarded.
     pub fn check_syntax(&self) -> Result<(), String> {
         let name = self.entry_name.clone();
         let source = self.source.clone();

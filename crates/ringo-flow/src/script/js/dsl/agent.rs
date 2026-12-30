@@ -227,8 +227,8 @@ struct AgentSnapshot {
     calls: i64,
 }
 
-/// A cheap handle to an agent: its name plus the shared neutral context. Mirrors
-/// the rhai `Agent` handle — all state lives in `EngineCtx`, keyed by name.
+/// A cheap handle to an agent: its name plus the shared neutral context. All state
+/// lives in `EngineCtx`, keyed by name.
 #[derive(Trace, JsLifetime, Clone)]
 #[rquickjs::class(rename = "Agent")]
 pub struct Agent {
@@ -237,7 +237,7 @@ pub struct Agent {
     #[qjs(skip_trace)]
     pub ctx: Arc<EngineCtx>,
     #[qjs(skip_trace)]
-    /// Free-form `new Agent(...)` metadata, carried on the handle (mirrors rhai).
+    /// Free-form `new Agent(...)` metadata, carried on the handle.
     pub metadata: Arc<serde_json::Value>,
 }
 
@@ -545,7 +545,7 @@ impl Agent {
 }
 
 /// Dispatch a dial/transfer/deflect target — an `Agent` handle or a SIP URI / number
-/// string — to the matching engine call (one overloaded verb, mirroring rhai). The
+/// string — to the matching engine call (one overloaded verb). The
 /// closures receive the resolved agent name / URI string.
 fn dispatch_target<'js>(
     ctx: &JsCtx<'js>,
@@ -616,7 +616,7 @@ fn cfg_bool(label: &str, config: &Object<'_>, key: &str) -> Result<Option<bool>,
 
 /// The optional `metadata` config object — free-form data carried on the agent
 /// handle and read back as `agent.metadata`. Absent/`null`/`undefined` → `None`;
-/// present but not a plain object → a typed error (mirrors rhai's `metadata_from_map`).
+/// present but not a plain object → a typed error.
 fn metadata_from_obj(
     label: &str,
     config: &Object<'_>,
@@ -643,7 +643,7 @@ fn metadata_from_obj(
 }
 
 /// `headers: { "X-Foo": "bar" }` → ordered `(name, value)` pairs, names validated as
-/// SIP tokens (so they can't malform the backend's `uaaddheader`). Mirrors rhai.
+/// SIP tokens (so they can't malform the backend's `uaaddheader`).
 fn headers_from_obj(label: &str, config: &Object<'_>) -> Result<Vec<(String, String)>, String> {
     let Some(h) = config
         .get::<_, Option<Object>>("headers")

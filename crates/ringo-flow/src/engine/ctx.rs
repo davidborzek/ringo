@@ -1,6 +1,6 @@
 //! The language-neutral scenario context: the live sessions, the reporter, the
 //! default timeout and the assertion-reporting state. Script verbs operate on a
-//! `Ctx` by agent name; a language adapter (e.g. `script::rhai`) holds an
+//! `Ctx` by agent name; a language adapter (e.g. `script::js`) holds an
 //! `Arc<Ctx>` and exposes thin handles that call these methods.
 
 use super::mock_server::MockServerInner;
@@ -56,7 +56,7 @@ pub struct AgentInfo {
     pub calls: usize,
 }
 
-/// A stashed assertion during `await_until` polling: `(desc, expect, actual, ok)`.
+/// A stashed assertion during `until` polling: `(desc, expect, actual, ok)`.
 type StashedAssertion = (Option<String>, String, String, bool);
 
 thread_local! {
@@ -67,7 +67,7 @@ thread_local! {
     static PENDING_LABEL: std::cell::RefCell<Option<String>> =
         const { std::cell::RefCell::new(None) };
 
-    /// While `await_until` polls, assertions on *this thread* don't emit (they'd
+    /// While `until` polls, assertions on *this thread* don't emit (they'd
     /// spam); the last one is stashed and emitted once when it settles. Both are
     /// thread-local so concurrent `parallel` tasks don't corrupt each other's
     /// polling state.
@@ -102,7 +102,7 @@ pub struct Ctx {
     /// Mock HTTP servers started this scenario, shut down at `reset_sessions` so a
     /// port can't leak across scenarios (per-scenario isolation, like sessions).
     mock_servers: Mutex<Vec<Arc<MockServerInner>>>,
-    /// Default `await_until` timeout in ms; settable via `default_timeout(…)`.
+    /// Default `until` timeout in ms; settable via `default_timeout(…)`.
     default_timeout_ms: AtomicU64,
     /// Disable TLS cert verification for `http(...)` (the `--insecure-http` escape hatch).
     http_insecure: AtomicBool,
@@ -501,7 +501,7 @@ impl Ctx {
     }
 
     // ── assertions ──
-    /// Record an assertion result. While silent (inside `await_until`), it's only
+    /// Record an assertion result. While silent (inside `until`), it's only
     /// stashed; otherwise it's emitted right away. Returns `ok`.
     pub fn report_assertion(
         &self,
@@ -535,7 +535,7 @@ impl Ctx {
     pub fn end_assert_silent(&self) {
         SILENCE_DEPTH.with(|s| s.set(s.get().saturating_sub(1)));
     }
-    /// Emit the assertion stashed during `await_until` polling (its final state).
+    /// Emit the assertion stashed during `until` polling (its final state).
     /// Called after `end_assert_silent`; only emits when no other `until` is
     /// still polling (depth == 0).
     pub fn emit_last_assert(&self) {

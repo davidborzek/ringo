@@ -270,7 +270,7 @@ fn agent_config(name: &str, account: &Account, options: &BackendOptions) -> Agen
 }
 
 /// Merge newly-parsed inbound INVITE headers into the agent state, notifying
-/// watchers only when a new Call-ID appears (so the `await_until` wait loops
+/// watchers only when a new Call-ID appears (so the `until` wait loops
 /// aren't woken on every poll).
 fn merge_received_headers(state_tx: &watch::Sender<AgentState>, invites: InviteHeaders) {
     if invites.is_empty() {

@@ -99,9 +99,8 @@ ringo-flow check scenario.js   # syntax-check only (no SIP traffic)
 
 The exit code is non-zero if any scenario fails.
 
-The frontend follows the file extension, so there is nothing to configure:
-`.js` runs on the JavaScript frontend, `.rhai` on the
-[deprecated Rhai one](rhai.md).
+Scenarios are JavaScript (`.js`). Old `.rhai` scenarios no longer run — see
+[Migrating from Rhai](rhai.md).
 
 ## Editor support
 

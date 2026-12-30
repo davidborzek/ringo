@@ -21,5 +21,4 @@ The [source is on GitHub](https://github.com/davidborzek/ringo).
 
 <sub>For tooling/agents: [llms.txt](llms.txt) indexes the docs, and the ringo-flow
 scenario API is available as [TypeScript definitions](ringo-flow/ringo-flow.d.ts)
-(`.d.ts`). The deprecated Rhai frontend also ships
-[`.d.rhai` definitions](ringo-flow/ringo-flow.d.rhai).</sub>
+(`.d.ts`).</sub>

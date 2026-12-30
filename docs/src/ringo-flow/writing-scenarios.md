@@ -204,4 +204,4 @@ Skipped scenarios are reported but don't fail the run.
 - [Assertions and matchers](js-api/interfaces/Assertion.md) — the full matcher set.
 - [Audio testing](audio.md) — send tones/files and assert what's received.
 - [HTTP & webhooks](http-and-webhooks.md) — call and mock a backend API.
-- [Rhai frontend](rhai.md) — the deprecated frontend and how to migrate off it.
+- [Migrating from Rhai](rhai.md) — porting old `.rhai` scenarios.

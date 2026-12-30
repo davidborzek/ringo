@@ -93,7 +93,7 @@ fn http_options<'js>(
                 .map_err(|_| "http options: bad `body` string".to_string())?,
         )
     } else if body.is_object() {
-        // A map/object body is encoded to JSON (like rhai).
+        // A map/object body is encoded to JSON.
         cx.json_stringify(body)
             .ok()
             .flatten()

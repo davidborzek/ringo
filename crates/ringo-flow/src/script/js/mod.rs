@@ -29,6 +29,7 @@ pub fn write_definitions(out: &std::path::Path) -> Result<()> {
 use crate::engine::{self, Ctx};
 use crate::runtime::Output;
 use crate::runtime::report::{Human, Level, Reporter};
+use crate::script::{is_rhai, reject_rhai};
 use anyhow::{Context as _, Result, bail};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -39,9 +40,12 @@ use std::time::Duration;
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Names registered via `scenario("name", …)` in a `.js` file, for `--scenario`
-/// shell completion. A lightweight regex scan — no JS eval, so it never starts
-/// baresip (mirrors how the rhai frontend scans the AST without evaluating).
+/// shell completion (empty for any other extension). A lightweight regex scan — no
+/// JS eval, so it never starts baresip.
 pub fn scenario_names(path: &Path) -> Vec<String> {
+    if !path.extension().is_some_and(|e| e == "js") {
+        return Vec::new();
+    }
     let Ok(src) = std::fs::read_to_string(path) else {
         return Vec::new();
     };
@@ -54,6 +58,7 @@ pub fn scenario_names(path: &Path) -> Vec<String> {
 /// (not called), so a scenario file starts no agents. Reports parse/runtime
 /// errors in the top-level pass.
 pub fn check(path: &Path) -> Result<()> {
+    reject_rhai(path)?;
     let src = std::fs::read_to_string(path).with_context(|| format!("read {}", path.display()))?;
     let rt = tokio::runtime::Builder::new_current_thread().build()?;
     let reporter: Box<dyn Reporter + Send> = Box::new(Human::new(Level::Quiet));
@@ -87,7 +92,13 @@ pub fn run(
     filters: engine::Filters,
     env_files: &[PathBuf],
 ) -> Result<()> {
-    let files = collect_files(paths)?;
+    let Collected {
+        js: files,
+        skipped_rhai,
+    } = collect_files(paths)?;
+    if let Some(warning) = skipped_rhai_warning(&skipped_rhai) {
+        eprintln!("{warning}");
+    }
     let shared_env = crate::script::dotenv::load_env_files(env_files)?;
     let programs: Vec<(String, _)> = files
         .into_iter()
@@ -128,32 +139,150 @@ fn base_dir(path: &Path) -> PathBuf {
         .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
 }
 
+/// What a set of CLI paths expands to.
+struct Collected {
+    /// The `.js` scenario files to run, sorted and deduplicated.
+    js: Vec<PathBuf>,
+    /// `.rhai` files found while walking directories; skipped, not run.
+    skipped_rhai: Vec<PathBuf>,
+}
+
 /// Expand paths into `.js` files (a directory is walked recursively).
-fn collect_files(paths: &[PathBuf]) -> Result<Vec<PathBuf>> {
+fn collect_files(paths: &[PathBuf]) -> Result<Collected> {
     let mut files = Vec::new();
+    let mut skipped_rhai = Vec::new();
     for p in paths {
         if p.is_dir() {
-            collect_dir(p, &mut files)?;
+            collect_dir(p, &mut files, &mut skipped_rhai)?;
         } else {
+            reject_rhai(p)?;
             files.push(p.clone());
         }
     }
     files.sort();
     files.dedup();
+    skipped_rhai.sort();
     if files.is_empty() {
+        if let Some(first) = skipped_rhai.first() {
+            reject_rhai(first)?;
+        }
         bail!("no .js scenario files found");
     }
-    Ok(files)
+    Ok(Collected {
+        js: files,
+        skipped_rhai,
+    })
 }
 
-fn collect_dir(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
+fn collect_dir(dir: &Path, out: &mut Vec<PathBuf>, skipped_rhai: &mut Vec<PathBuf>) -> Result<()> {
     for entry in std::fs::read_dir(dir)? {
         let path = entry?.path();
         if path.is_dir() {
-            collect_dir(&path, out)?;
+            collect_dir(&path, out, skipped_rhai)?;
         } else if path.extension().is_some_and(|e| e == "js") {
             out.push(path);
+        } else if is_rhai(&path) {
+            skipped_rhai.push(path);
         }
     }
     Ok(())
+}
+
+/// The stderr warning for `.rhai` files skipped in a directory that also holds `.js`
+/// scenarios; `None` when nothing was skipped.
+fn skipped_rhai_warning(skipped: &[PathBuf]) -> Option<String> {
+    if skipped.is_empty() {
+        return None;
+    }
+    let list = skipped
+        .iter()
+        .map(|p| p.display().to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    Some(format!(
+        "warning: skipping Rhai scenarios (no longer supported): {list}"
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A unique temp dir for one test (no external tempfile dep).
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("ringo-js-{tag}-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn err_of(r: Result<Collected>) -> String {
+        match r {
+            Ok(_) => panic!("expected an error"),
+            Err(e) => e.to_string(),
+        }
+    }
+
+    #[test]
+    fn collect_files_rejects_explicit_rhai_file() {
+        let dir = temp_dir("explicit-rhai");
+        let file = dir.join("x.rhai");
+        std::fs::write(&file, "").unwrap();
+
+        let err = err_of(collect_files(std::slice::from_ref(&file)));
+        assert!(err.contains(&file.display().to_string()), "{err}");
+        assert!(err.contains("removed in ringo-flow 0.15.0"), "{err}");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn collect_files_rejects_dir_with_only_rhai_files() {
+        let dir = temp_dir("only-rhai");
+        std::fs::write(dir.join("a.rhai"), "").unwrap();
+
+        let err = err_of(collect_files(std::slice::from_ref(&dir)));
+        assert!(err.contains("a.rhai"), "{err}");
+        assert!(err.contains("removed in ringo-flow 0.15.0"), "{err}");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn collect_files_keeps_js_and_reports_skipped_rhai_in_mixed_dir() {
+        let dir = temp_dir("mixed");
+        std::fs::write(dir.join("a.js"), "").unwrap();
+        std::fs::write(dir.join("b.rhai"), "").unwrap();
+
+        let collected = collect_files(std::slice::from_ref(&dir)).unwrap();
+        assert_eq!(collected.js, vec![dir.join("a.js")]);
+        assert_eq!(collected.skipped_rhai, vec![dir.join("b.rhai")]);
+        let warning = skipped_rhai_warning(&collected.skipped_rhai).unwrap();
+        assert!(warning.contains("b.rhai"), "{warning}");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn skipped_rhai_warning_is_none_without_skipped_files() {
+        assert!(skipped_rhai_warning(&[]).is_none());
+    }
+
+    #[test]
+    fn check_rejects_rhai_file() {
+        let err = check(Path::new("x.rhai")).unwrap_err().to_string();
+        assert!(err.contains("x.rhai"), "{err}");
+        assert!(err.contains("removed in ringo-flow 0.15.0"), "{err}");
+    }
+
+    #[test]
+    fn scenario_names_is_empty_for_rhai_file() {
+        let dir = temp_dir("names-rhai");
+        let file = dir.join("x.rhai");
+        std::fs::write(&file, "scenario(\"a\", || {});").unwrap();
+
+        assert!(scenario_names(&file).is_empty());
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

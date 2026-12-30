@@ -1,6 +1,6 @@
 //! Runtime engine shared by scenarios: one baresip [`session::AgentSession`] per
 //! agent, event-reduced [`state::AgentState`], audio analysis and reporting. The
-//! Rhai host in [`crate::script`] drives these; this module has no scenario
+//! scripting frontends in [`crate::script`] drive these; this module has no scenario
 //! language of its own.
 
 pub(crate) mod report;

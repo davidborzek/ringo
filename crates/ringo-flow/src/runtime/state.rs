@@ -1,5 +1,5 @@
-//! The observable per-agent state, reduced from baresip events. The Rhai host
-//! reads it through getters (`a.registered`, `a.state`); `received_header_value`
+//! The observable per-agent state, reduced from baresip events. The script
+//! host reads it through getters (`a.registered`, `a.state`); `received_header_value`
 //! backs the `header` getter and header assertions.
 
 use ringo_core::event::AppEvent;

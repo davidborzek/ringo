@@ -33,7 +33,6 @@ tokio = { version = "1", features = ["full"] }
 uuid = { version = "1", features = ["v4"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "charset", "blocking"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "query"] }
-rhai = { version = "1", features = ["sync", "metadata", "internals"] }
 # JS frontend (QuickJS). `futures` enables the AsyncRuntime/AsyncContext so the
 # blocking waiters (until/verifyAudio) become JS Promises and `Promise.all`
 # runs them concurrently; `loader` enables ES-module `import` of helper files;

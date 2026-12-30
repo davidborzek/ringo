@@ -270,7 +270,7 @@ mod tests {
     fn cfg() -> MonitorConfig {
         MonitorConfig {
             name: "smoke".into(),
-            path: PathBuf::from("scenarios/smoke.rhai"),
+            path: PathBuf::from("scenarios/smoke.js"),
             schedule: None,
             timeout: None,
             env_file: vec![PathBuf::from("ci.env")],
@@ -283,7 +283,7 @@ mod tests {
     fn build_args_wires_flags_and_filters() {
         let args = build_args(&cfg());
         assert_eq!(&args[0..4], &["run", "--json", "--metrics", "--no-color"]);
-        assert!(args.contains(&"scenarios/smoke.rhai".to_string()));
+        assert!(args.contains(&"scenarios/smoke.js".to_string()));
         assert!(args.windows(2).any(|w| w == ["--env-file", "ci.env"]));
         assert!(args.windows(2).any(|w| w == ["--scenario", "answered"]));
         assert!(args.windows(2).any(|w| w == ["--tag", "smoke"]));

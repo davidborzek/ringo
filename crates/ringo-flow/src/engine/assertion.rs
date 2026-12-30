@@ -1,11 +1,8 @@
-//! Language-neutral fluent assertions (AssertJ-style) + `await_until`
-//! (Awaitility-style). A language adapter converts its native values into
-//! [`Value`], drives [`Assertion`] matchers, and wraps a script closure into the
-//! `body` of [`await_until`].
+//! Language-neutral fluent assertions (AssertJ-style). A language adapter converts
+//! its native values into [`Value`] and drives [`Assertion`] matchers.
 
 use super::ctx::{CallState, Ctx};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 /// A value under assertion, across the types scenarios compare.
 #[derive(Clone)]
@@ -160,10 +157,6 @@ impl Assertion {
         let pass = value_eq(&self.actual, expected);
         self.finish(format!("equals {}", expected.display()), pass)
     }
-    pub fn not_equals(&self, expected: &Value) -> Result<(), String> {
-        let pass = !value_eq(&self.actual, expected);
-        self.finish(format!("not equals {}", expected.display()), pass)
-    }
     pub fn is_true(&self) -> Result<(), String> {
         let pass = matches!(self.actual, Value::Bool(true));
         self.finish("is true".into(), pass)
@@ -183,10 +176,6 @@ impl Assertion {
     pub fn is_empty(&self) -> Result<(), String> {
         let pass = self.actual.is_empty_collection()?;
         self.finish("is empty".into(), pass)
-    }
-    pub fn is_not_empty(&self) -> Result<(), String> {
-        let pass = !self.actual.is_empty_collection()?;
-        self.finish("is not empty".into(), pass)
     }
     pub fn contains(&self, needle: &str) -> Result<(), String> {
         let pass = self.actual.display().contains(needle);
@@ -214,32 +203,6 @@ impl Assertion {
         let pass = self.actual.as_number()? <= n;
         self.finish(format!("at most {n}"), pass)
     }
-}
-
-/// Re-run `body` until it succeeds or `timeout` elapses. Assertions are silenced
-/// while polling (refcounted, so overlapping `await_until` calls don't clobber
-/// each other); the last one is emitted once when it settles. `body` is the
-/// adapter's bridge to a script closure (returning `Ok` once the assertion holds).
-pub fn await_until<F>(ctx: &Arc<Ctx>, mut body: F, timeout: Duration) -> Result<(), String>
-where
-    F: FnMut() -> Result<(), String>,
-{
-    ctx.begin_assert_silent();
-    let deadline = Instant::now() + timeout;
-    let outcome = loop {
-        match body() {
-            Ok(()) => break Ok(()),
-            Err(e) => {
-                if Instant::now() >= deadline {
-                    break Err(e);
-                }
-                std::thread::sleep(Duration::from_millis(25));
-            }
-        }
-    };
-    ctx.end_assert_silent();
-    ctx.emit_last_assert();
-    outcome.map_err(|e| format!("not satisfied within {timeout:?}: {e}"))
 }
 
 #[cfg(test)]

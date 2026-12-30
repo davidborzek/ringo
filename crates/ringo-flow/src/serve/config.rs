@@ -61,7 +61,7 @@ impl Default for MetricsConfig {
 pub struct MonitorConfig {
     /// Unique name — the `monitor` metric label and the `/run/<name>` path.
     pub name: String,
-    /// Path to the `.rhai` scenario file or a directory of them.
+    /// Path to the `.js` scenario file or a directory of them.
     pub path: PathBuf,
     /// Cron schedule (5- or 6-field). Omit to only run on demand via `/run`.
     #[serde(default)]
@@ -167,6 +167,7 @@ impl Config {
             if !m.path.exists() {
                 bail!("monitor `{}`: path not found: {}", m.name, m.path.display());
             }
+            crate::script::reject_rhai(&m.path)?;
             if let Some(expr) = &m.schedule {
                 expr.parse::<croner::Cron>()
                     .with_context(|| format!("invalid schedule for `{}`: `{expr}`", m.name))?;
@@ -243,28 +244,28 @@ mod tests {
     fn resolve_joins_relative_keeps_absolute() {
         let base = Path::new("/etc/ringo");
         assert_eq!(
-            resolve(base, Path::new("tests/a.rhai")),
-            PathBuf::from("/etc/ringo/tests/a.rhai")
+            resolve(base, Path::new("tests/a.js")),
+            PathBuf::from("/etc/ringo/tests/a.js")
         );
         assert_eq!(
-            resolve(base, Path::new("/abs/a.rhai")),
-            PathBuf::from("/abs/a.rhai")
+            resolve(base, Path::new("/abs/a.js")),
+            PathBuf::from("/abs/a.js")
         );
     }
 
     #[test]
     fn load_resolves_relative_path_against_config_dir() {
         let dir = temp_dir("relpath");
-        std::fs::write(dir.join("scn.rhai"), "scenario(\"x\", || {});").unwrap();
+        std::fs::write(dir.join("scn.js"), "scenario(\"x\", () => {});").unwrap();
         std::fs::write(
             dir.join("m.toml"),
-            "[[monitor]]\nname = \"x\"\npath = \"scn.rhai\"\n",
+            "[[monitor]]\nname = \"x\"\npath = \"scn.js\"\n",
         )
         .unwrap();
 
         let cfg = Config::load(&dir.join("m.toml")).expect("load");
-        // The relative `scn.rhai` resolves next to the config, not the cwd.
-        assert_eq!(cfg.monitors[0].path, dir.join("scn.rhai"));
+        // The relative `scn.js` resolves next to the config, not the cwd.
+        assert_eq!(cfg.monitors[0].path, dir.join("scn.js"));
 
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -274,12 +275,29 @@ mod tests {
         let dir = temp_dir("missing");
         std::fs::write(
             dir.join("m.toml"),
-            "[[monitor]]\nname = \"x\"\npath = \"nope.rhai\"\n",
+            "[[monitor]]\nname = \"x\"\npath = \"nope.js\"\n",
         )
         .unwrap();
 
         let err = Config::load(&dir.join("m.toml")).unwrap_err().to_string();
         assert!(err.contains("path not found"), "{err}");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn load_rejects_rhai_scenario_path() {
+        let dir = temp_dir("rhai");
+        std::fs::write(dir.join("scn.rhai"), "").unwrap();
+        std::fs::write(
+            dir.join("m.toml"),
+            "[[monitor]]\nname = \"x\"\npath = \"scn.rhai\"\n",
+        )
+        .unwrap();
+
+        let err = Config::load(&dir.join("m.toml")).unwrap_err().to_string();
+        assert!(err.contains("scn.rhai"), "{err}");
+        assert!(err.contains("removed in ringo-flow 0.15.0"), "{err}");
 
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -293,11 +311,11 @@ mod tests {
     #[test]
     fn overrides_take_precedence_port_wins_over_listen() {
         let dir = temp_dir("ov");
-        std::fs::write(dir.join("a.rhai"), "").unwrap();
+        std::fs::write(dir.join("a.js"), "").unwrap();
         std::fs::write(
             dir.join("m.toml"),
             "listen = \"127.0.0.1:9090\"\ntimeout = \"300s\"\n\
-             [[monitor]]\nname = \"x\"\npath = \"a.rhai\"\n",
+             [[monitor]]\nname = \"x\"\npath = \"a.js\"\n",
         )
         .unwrap();
         let mut cfg = Config::load(&dir.join("m.toml")).unwrap();
@@ -325,11 +343,11 @@ mod tests {
     #[test]
     fn load_rejects_duplicate_names() {
         let dir = temp_dir("dup");
-        std::fs::write(dir.join("a.rhai"), "").unwrap();
+        std::fs::write(dir.join("a.js"), "").unwrap();
         std::fs::write(
             dir.join("m.toml"),
-            "[[monitor]]\nname = \"x\"\npath = \"a.rhai\"\n\
-             [[monitor]]\nname = \"x\"\npath = \"a.rhai\"\n",
+            "[[monitor]]\nname = \"x\"\npath = \"a.js\"\n\
+             [[monitor]]\nname = \"x\"\npath = \"a.js\"\n",
         )
         .unwrap();
 

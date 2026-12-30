@@ -128,13 +128,11 @@ pub(in crate::script::js) async fn wait_async<'js>(
     }
 }
 
-// The async `until` poll loop. Mirrors the engine's `assertion::await_until`
-// (25ms ticks, refcounted assert-silencing, same timeout message) but yields
-// between ticks instead of sleeping the thread — so concurrent waiters under
-// `Promise.all` overlap. Each tick first drains pending dynamic mock requests
-// (the responder closure can only run on this, the scenario thread). Silencing
-// is refcounted (begin/end), so overlapping `until`s under `Promise.all` no
-// longer clobber each other's stashed assertions.
+// The async `until` poll loop: 25ms ticks that yield instead of sleeping the thread,
+// so concurrent waiters under `Promise.all` overlap. Each tick first drains pending
+// dynamic mock requests (the responder closure can only run on this, the scenario
+// thread). Assert-silencing is refcounted (begin/end), so overlapping `until`s
+// don't clobber each other's stashed assertions.
 /// Resolves with `cond`'s value once it stops throwing, or rejects on timeout.
 /// `await` it (reads as `await until(...)`); the resolved value lets `.value()` bind a
 /// verified value. While waiting it yields the event loop, so several `until`/

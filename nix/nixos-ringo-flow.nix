@@ -22,7 +22,7 @@ let
       path = lib.mkOption {
         type = lib.types.str;
         example = "/var/lib/ringo-flow/scenarios/register.js";
-        description = "Path to the scenario file (.js, or a deprecated .rhai) or a directory of scenarios.";
+        description = "Path to the scenario file (.js) or a directory of scenarios.";
       };
       schedule = lib.mkOption {
         type = lib.types.nullOr lib.types.str;

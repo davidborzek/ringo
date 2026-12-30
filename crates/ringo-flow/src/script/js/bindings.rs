@@ -53,8 +53,8 @@ pub fn install(
         };
     }
 
-    // `--set key=value` overrides become string globals (mirrors rhai pushing them as
-    // scope constants), so the script can reference them by bare name.
+    // `--set key=value` overrides become string globals, so the script can reference
+    // them by bare name.
     for (key, value) in overrides {
         g.set(key.as_str(), value.as_str())?;
     }
@@ -110,8 +110,8 @@ pub fn install(
     Ok(())
 }
 
-/// Error if `config` carries a key outside `allowed` (catches typos like `passwrod`),
-/// mirroring the rhai frontend's `reject_unknown_keys`. `label` prefixes the error.
+/// Error if `config` carries a key outside `allowed` (catches typos like `passwrod`).
+/// `label` prefixes the error.
 pub(super) fn reject_unknown_keys(
     label: &str,
     config: &Object<'_>,

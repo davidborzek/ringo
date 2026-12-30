@@ -1,53 +1,23 @@
-# Rhai frontend (deprecated)
+# Rhai frontend (removed in 0.15.0)
 
-> **The Rhai frontend is deprecated and will be removed in a future release.**
-> Write new scenarios in JavaScript or TypeScript — see
-> [Writing scenarios](writing-scenarios.md). Existing `.rhai` scenarios keep
-> running for now, and the [Rhai API reference](api/index.md) stays published
-> until the frontend is removed.
+ringo-flow 0.15.0 removed the Rhai scripting frontend. Scenarios are written in
+JavaScript or TypeScript only — see [Writing scenarios](writing-scenarios.md).
 
-ringo-flow started out with [Rhai](https://rhai.rs) as its scripting language. It
-did the job, but writing real test suites in it turned out to be worse than
-writing them in JavaScript in three concrete ways.
+## What changed
 
-## Why it is going away
+- `.rhai` scenarios no longer run. `ringo-flow run x.rhai`, `ringo-flow check x.rhai`
+  and a `serve` monitor pointing at a `.rhai` file fail with a pointer to this page.
+- A directory holding only `.rhai` files fails the same way. In a directory that
+  mixes `.rhai` and `.js` files, the `.js` files run and the `.rhai` files are
+  skipped with a warning on stderr.
+- `ringo-flow docs` and the `.d.rhai` definitions are gone. `ringo-flow definitions`
+  now writes the TypeScript `ringo-flow.d.ts`; `--lang js` is still accepted.
 
-**No usable IDE tooling.** This is the big one. A Rhai language server does exist
-— [rhaiscript/lsp](https://github.com/rhaiscript/lsp) — but its own README calls
-it *"experimental … incomplete and not recommended for general use"*, it has never
-cut a release, and its last commit landed in October 2022. No editor plugin ships
-it either: the VS Code extension lives inside that repo and has to be built and
-side-loaded by hand. Getting anything beyond syntax highlighting is a
-build-it-yourself exercise, and what you end up with is a stale experiment.
-
-In practice that means no completion, no hover, no jump-to-definition and — most
-importantly — no errors until you actually run the script. A typo in a config key
-or a matcher name surfaces after baresip has started and the SIP traffic has
-begun. The shipped [`.d.rhai`](ringo-flow.d.rhai) documents the signatures, but
-nothing checks your script against them.
-
-The JS frontend ships a generated [`ringo-flow.d.ts`](ringo-flow.d.ts) instead.
-Every editor with TypeScript support — that is, essentially all of them —
-type-checks the whole DSL: agent config keys, matcher names, argument types and
-`await`-ing the blocking verbs. With `// @ts-check` in a plain `.js` file, or by
-authoring in `.ts`, mistakes surface while you type instead of mid-call.
-
-**Missing language features.** Rhai's scoping rules bite as soon as a suite grows
-past one file's worth of top-level code. Most painfully, a `fn` cannot see
-top-level variables — Rhai functions do not close over the enclosing scope, so
-shared fixtures have to be threaded through the scenario context or re-created in
-every helper. Neither is there `async`/`await`, so concurrent waiting needs a
-dedicated `parallel(...)` verb rather than the language's own primitives.
-JavaScript has closures, real modules, `async`/`await`, destructuring, template
-literals, `JSON` and a standard library — none of which had to be invented for
-the DSL.
-
-**Hardly anyone knows it.** Rhai is a niche embedded scripting language, so
-everyone touching a scenario has to learn a new syntax (`#{ … }` maps, `||`
-closures, `State::Ringing` paths) before writing the first test. JavaScript is
-already familiar to nearly everyone who would write an integration test, and it
-is what test runners in the wider ecosystem look like — `expect(...)`,
-Jest-style matchers, `scenario.each` tables.
+Rhai had no usable IDE tooling, scoping rules that made shared fixtures awkward
+(a `fn` cannot see top-level variables, and there is no `async`/`await`) and a
+syntax few people know. The JavaScript frontend ships a generated
+[`ringo-flow.d.ts`](ringo-flow.d.ts), so any editor with TypeScript support
+type-checks the whole DSL while you type.
 
 ## Migrating a scenario
 
@@ -91,19 +61,4 @@ Two structural differences beyond the names:
   it in `setup()` is both shorter and fully typed — see
   [Writing scenarios](writing-scenarios.md).
 
-The full side-by-side is in the two API references:
-[JS](js-api/index.md) and [Rhai](api/index.md).
-
-## Running Rhai in the meantime
-
-Nothing changes for existing scenarios. The frontend is picked from the file
-extension, so `.rhai` files keep using Rhai and `.js` files use the JS frontend:
-
-```sh
-ringo-flow run legacy.rhai      # Rhai (deprecated)
-ringo-flow run scenario.js      # JavaScript
-```
-
-`--lang rhai` forces the Rhai frontend explicitly, and `ringo-flow definitions`
-still writes the `.d.rhai`. A directory containing any `.js` file selects the JS
-frontend, so migrate a suite file by file rather than mixing both in one run.
+The full API is in the [JS API reference](js-api/index.md).
