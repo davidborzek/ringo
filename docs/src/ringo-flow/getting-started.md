@@ -31,7 +31,7 @@ instead of a long build; see [ringo-phone's install notes](../ringo-phone/gettin
 for NixOS settings and pinning a released version
 (`github:davidborzek/ringo/ringo-flow-v<version>#ringo-flow`).
 
-**Pre-built binaries** for Linux and macOS (x86\_64 + arm64) are on the
+**Pre-built binaries** for Linux and macOS (arm64) are on the
 [releases page](https://github.com/davidborzek/ringo/releases) — download,
 extract and put `ringo-flow` on your `$PATH`.
 

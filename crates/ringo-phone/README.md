@@ -32,7 +32,7 @@ cargo install ringo-phone                                   # from crates.io
 cargo install --git https://github.com/davidborzek/ringo ringo-phone   # from git
 ```
 
-Pre-built binaries for Linux and macOS (x86\_64 + arm64) are also on the
+Pre-built binaries for Linux and macOS (arm64) are also on the
 [releases page](https://github.com/davidborzek/ringo/releases). Homebrew 6.0+ may
 ask you to trust the third-party tap first (`brew trust --formula davidborzek/tap/ringo`) —
 see [Getting started](https://davidborzek.github.io/ringo/ringo-phone/getting-started.html).

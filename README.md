@@ -53,7 +53,7 @@ install needed.
 | cargo | `cargo binstall ringo-phone` | `cargo binstall ringo-flow` | `cargo binstall ringo-mcp` |
 | Docker | — | `ghcr.io/davidborzek/ringo-flow` | — |
 
-Pre-built binaries for Linux and macOS (x86\_64 + arm64) are on the
+Pre-built binaries for Linux and macOS (arm64) are on the
 [releases page](https://github.com/davidborzek/ringo/releases). The
 getting-started pages
 ([phone](https://davidborzek.github.io/ringo/ringo-phone/getting-started.html),

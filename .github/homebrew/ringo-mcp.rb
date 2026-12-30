@@ -9,14 +9,19 @@ class RingoMcp < Formula
   depends_on "spandsp"
   depends_on "opus"
 
+  # Apple Silicon only: no Intel macOS binaries are built, so `depends_on`
+  # refuses the install there. The `on_intel` stub only gives brew a URL to load
+  # the formula with (`brew readall` fails without one); it's never fetched.
   on_macos do
+    depends_on arch: :arm64
+
     on_arm do
       url "__BASE__/ringo-mcp-__VERSION__-aarch64-apple-darwin.tar.gz"
       sha256 "__SHA_DARWIN_ARM__"
     end
     on_intel do
-      url "__BASE__/ringo-mcp-__VERSION__-x86_64-apple-darwin.tar.gz"
-      sha256 "__SHA_DARWIN_X64__"
+      url "__BASE__/ringo-mcp-__VERSION__-aarch64-apple-darwin.tar.gz"
+      sha256 "__SHA_DARWIN_ARM__"
     end
   end
 
