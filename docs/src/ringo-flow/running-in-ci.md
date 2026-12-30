@@ -48,7 +48,7 @@ real credentials in your CI secret store, not in the repo.
 
 ## Selecting what to run
 
-Run a whole directory (all `*.js`, recursively) or a subset:
+Run a whole directory (all `*.js`/`*.ts`, recursively) or a subset:
 
 ```sh
 ringo-flow run scenarios/                       # everything

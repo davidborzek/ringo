@@ -88,6 +88,18 @@
       groupName: "rust dependencies (non-major)",
     },
     {
+      // swc_next_* is exactly pinned (`=x.y.z`) and pre-1.0, so parser, AST and
+      // type-stripper share one API — they must move in the same PR, and never
+      // silently inside the non-major Rust group. Placed after that rule:
+      // later rules win for the same field, so this groupName overrides it.
+      description: "swc_next crates: one PR moving all pins together",
+      matchManagers: ["cargo"],
+      matchPackageNames: ["swc_next_*"],
+      groupName: "swc_next crates",
+      // Bump keeps the exact-pin `=` form instead of replacing it.
+      rangeStrategy: "bump",
+    },
+    {
       description: "One PR for all workflow action bumps",
       matchManagers: ["github-actions"],
       groupName: "github actions",

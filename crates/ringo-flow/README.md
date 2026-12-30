@@ -61,7 +61,7 @@ await until(() => expect(a.state).toBe(State.Established));
 SIP_DOMAIN=example.com A_USER=alice A_PASS=… B_USER=bob B_PASS=… \
   ringo-flow run scenario.js
 
-ringo-flow run scenarios/      # a directory (all *.js, recursively)
+ringo-flow run scenarios/      # a directory (all *.js/*.ts, recursively)
 ringo-flow check scenario.js   # syntax-check only (no SIP traffic)
 ```
 
@@ -82,7 +82,7 @@ ringo-flow definitions --lang js ringo-flow.d.ts
 ```
 
 Start a scenario with `// @ts-check` to get the same errors from `tsc --noEmit`,
-or author in real TypeScript and transpile — see
+or author in real TypeScript — it runs natively — see
 [Writing scenarios](https://davidborzek.github.io/ringo/ringo-flow/writing-scenarios.html).
 
 ### Rhai (removed)

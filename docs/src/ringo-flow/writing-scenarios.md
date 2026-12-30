@@ -1,8 +1,7 @@
 # Writing scenarios
 
-A scenario is a JavaScript file (or TypeScript, transpiled — see
-[below](#writing-scenarios-in-typescript)). The top level can be the whole test,
-or you can register several named scenarios as a **suite**.
+A scenario is a JavaScript or TypeScript file. The top level can be the whole
+test, or you can register several named scenarios as a **suite**.
 
 Each file runs as an ES module, so you can `import` helper files and use
 top-level `await`.
@@ -139,52 +138,68 @@ baresip ever starts.
 
 ## Writing scenarios in TypeScript
 
-Scenarios execute as JavaScript, but you can author them in real TypeScript and
-transpile to JS for `ringo-flow run`.
+`ringo-flow run` executes `.ts` files directly — no transpile step:
 
-1. Generate the type definitions and point a `tsconfig.json` at them:
+```sh
+ringo-flow run scenario.ts
+```
 
-   ```sh
-   ringo-flow definitions --lang js ringo-flow.d.ts   # writes the .d.ts next to your scenarios
-   ```
-   ```jsonc
-   // tsconfig.json
-   {
-     "compilerOptions": {
-       "strict": true,
-       "noEmit": true,
-       "target": "es2022",
-       "module": "esnext",
-       "types": []
-     },
-     "files": ["ringo-flow.d.ts", "scenario.ts"]
-   }
-   ```
+Before running, the erasable TypeScript syntax is stripped: annotations,
+`interface`, `type`, `as`, `satisfies`, generics and `import type` all work.
+Syntax that leaves runtime code behind is rejected with a `scenario.ts:line:col`
+error saying so: `enum`, `namespace` with runtime code, parameter properties,
+angle-bracket assertions (`<T>x`) and `import =` — use the erasable forms
+instead.
 
-2. Write `scenario.ts`. The globals and the `Agent`/`MockServer` classes are typed, so
-   `tsc` (or your editor) catches a wrong matcher, an unknown config key or a bad
-   argument *before* baresip ever starts:
+```ts
+scenario("answered call", async () => {
+  const caller = new Agent("caller", { username: env("A_USER"), domain: env("SIP_DOMAIN") });
+  caller.register();
+  await until(() => expect(caller.registered).toBeTruthy(), "10s");
+});
+```
 
-   ```ts
-   scenario("answered call", async () => {
-     const caller = new Agent("caller", { username: env("A_USER"), domain: env("SIP_DOMAIN") });
-     caller.register();
-     await until(() => expect(caller.registered).toBeTruthy(), "10s");
-   });
-   ```
+Imports resolve like in `.js` scenarios: `./helpers` finds a sibling `helpers.ts`
+(then `helpers.js`), and a `./helpers.js` specifier also falls back to
+`helpers.ts` — so the `.js` import style `tsc` emits for a `.ts` helper just
+works.
 
-3. Type-check, transpile with Bun, and run the emitted JS:
+Imports of **types only** need the `type` keyword, or the import stays in the
+stripped code and fails at run time because the name doesn't exist in JavaScript:
 
-   ```sh
-   tsc --noEmit                                 # optional: fail on a type error
-   bun build scenario.ts --outfile scenario.js  # strip types → plain JS
-   ringo-flow run scenario.js
-   ```
+```ts
+import type { Leg } from "./helpers.ts";      // whole import is types
+import { leg, type Leg } from "./helpers.ts"; // mixed: mark the type
+```
 
-`bun build` strips the type annotations and leaves the ambient globals untouched, so
-the runtime executes a plain `.js`. Relative `import`s of helper `.ts` files are bundled
-into the one output — or keep them as separate `.js` and let `ringo-flow` resolve the
-`import`s at run time.
+Nothing is type-checked at run time. Type-checking stays optional and works as
+for `.js` scenarios: generate the definitions, point a `tsconfig.json` at them
+and run `tsc --noEmit` (in CI or your editor) to catch a wrong matcher, an
+unknown config key or a bad argument *before* baresip ever starts:
+
+```sh
+ringo-flow definitions --lang js ringo-flow.d.ts   # writes the .d.ts next to your scenarios
+```
+
+```jsonc
+// tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "es2022",
+    "module": "esnext",
+    "types": [],
+    // Mirror the runtime: tsc flags the same non-erasable syntax
+    // (enum, parameter properties, …) that `ringo-flow` rejects.
+    "erasableSyntaxOnly": true
+  },
+  "files": ["ringo-flow.d.ts", "scenario.ts"]
+}
+```
+
+Skip `verbatimModuleSyntax` — the generated `.d.ts` declares `State` as an
+ambient `const enum`, which tsc then refuses to access (`TS2748`).
 
 ## Selecting, tagging and skipping
 
