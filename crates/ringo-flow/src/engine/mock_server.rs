@@ -1,12 +1,12 @@
 //! Language-neutral HTTP mock server: a scenario starts one, registers per-route
-//! responses (static, or a dynamic responder supplied by the language adapter),
+//! responses (static, or a dynamic responder bridged to the script thread),
 //! and inspects the requests it received. It backs the webhook-driven e2e pattern
 //! — a telephony API calls our webhook and we answer with the actions it should
 //! perform.
 //!
 //! The server runs on the shared tokio runtime (`Ctx::rt`); the script thread only
 //! ever touches the route table and the recorded requests behind a `Mutex`, so
-//! waiting for a webhook is just polling `request_count(...)` via `await_until` —
+//! waiting for a webhook is just polling `request_count(...)` via `until` —
 //! no second blocking mechanism.
 
 use super::ctx::Ctx;
@@ -51,15 +51,10 @@ pub struct MockResponse {
     pub body: String,
 }
 
-/// What to answer for a route: a fixed response, or a closure the language adapter
-/// supplies (e.g. a Rhai responder). The closure must be pure — request in,
-/// response out — and must not touch agent sessions (it runs on a runtime worker,
-/// concurrently with the script thread).
+/// What to answer for a route: a fixed response, or a script closure the language
+/// adapter runs on its own thread.
 pub enum Responder {
     Static(MockResponse),
-    /// A responder closure. On `Err`, the failure is logged to the scenario (never
-    /// exposed over HTTP); the caller gets a bare `500`.
-    Dynamic(Box<dyn Fn(MockRequest) -> Result<MockResponse, String> + Send + Sync>),
     /// A responder that runs on another thread: the handler sends the request over
     /// the channel and awaits the response (with a timeout). Used by frontends
     /// whose closures aren't `Send` (e.g. QuickJS on the scenario thread); the
@@ -177,7 +172,7 @@ impl MockServerInner {
         best.map(|(_, i)| routes[i].responder.clone())
     }
 
-    /// Number of recorded requests whose path matches — pollable in `await_until`.
+    /// Number of recorded requests whose path matches — pollable in `until`.
     pub fn request_count(&self, path: &PathMatcher) -> i64 {
         self.recorded
             .lock()
@@ -342,23 +337,6 @@ async fn serve(State(state): State<Handler>, req: Request<Body>) -> Response<Bod
     let resp = match responder {
         Some(r) => match &*r {
             Responder::Static(resp) => resp.clone(),
-            // A responder failure is the scenario's bug, not the API's: log it and
-            // answer with a bare 500 so the error text isn't leaked over HTTP.
-            Responder::Dynamic(f) => f(mreq).unwrap_or_else(|error| {
-                if let Some(ctx) = state.ctx.upgrade() {
-                    ctx.emit(&Event::MockError {
-                        method: &method,
-                        path: &path,
-                        error: &error,
-                    });
-                }
-                MockResponse {
-                    status: 500,
-                    content_type: None,
-                    headers: Vec::new(),
-                    body: String::new(),
-                }
-            }),
             // Bridged: hand the request to the owning thread (e.g. the QuickJS
             // scenario thread) and await its reply with a timeout, so a script
             // that's blocked can't hang the mock forever.
@@ -509,7 +487,7 @@ mod tests {
     }
 
     #[test]
-    fn static_dynamic_and_unmatched_routes() {
+    fn static_and_unmatched_routes() {
         let (_rt, ctx) = test_ctx();
         let server = start(&ctx, None).unwrap();
         server.set_route(
@@ -521,25 +499,6 @@ mod tests {
                 headers: vec![("X-Mock".into(), "1".into())],
                 body: r#"{"ok":true}"#.into(),
             }),
-        );
-        // A dynamic responder echoes the request body back with a 201.
-        server.set_route(
-            Some("POST".into()),
-            exact("/echo"),
-            Responder::Dynamic(Box::new(|req| {
-                Ok(MockResponse {
-                    status: 201,
-                    content_type: Some("text/plain".into()),
-                    headers: vec![],
-                    body: req.body,
-                })
-            })),
-        );
-        // A failing responder must yield a bare 500 — no error text over HTTP.
-        server.set_route(
-            Some("POST".into()),
-            exact("/boom"),
-            Responder::Dynamic(Box::new(|_| Err("secret internal detail".into()))),
         );
 
         let client = reqwest::blocking::Client::new();
@@ -554,6 +513,42 @@ mod tests {
         assert_eq!(r.headers()["x-mock"], "1");
         assert_eq!(r.text().unwrap(), r#"{"ok":true}"#);
 
+        // No route → 404.
+        let r = client
+            .get(format!("{}/missing", server.url()))
+            .send()
+            .unwrap();
+        assert_eq!(r.status().as_u16(), 404);
+
+        // Recording: the POST is captured per path; headers are lower-cased.
+        assert_eq!(server.request_count(&exact("/voice")), 1);
+        let req = server.last_request(&exact("/voice")).unwrap();
+        assert_eq!(req.method, "POST");
+        assert_eq!(req.headers.get("x-test").map(String::as_str), Some("abc"));
+        assert_eq!(req.body, r#"{"event":"incoming_call"}"#);
+
+        server.shutdown();
+    }
+
+    #[test]
+    fn bridged_responder_answers_via_channel() {
+        let (rt, ctx) = test_ctx();
+        let server = start(&ctx, None).unwrap();
+        let (tx, mut rx) = mpsc::channel::<BridgedRequest>(4);
+        // The owning thread's side: echo the request body back with a 201.
+        rt.spawn(async move {
+            while let Some((req, reply)) = rx.recv().await {
+                let _ = reply.send(MockResponse {
+                    status: 201,
+                    content_type: Some("text/plain".into()),
+                    headers: vec![],
+                    body: req.body,
+                });
+            }
+        });
+        server.set_route(Some("POST".into()), exact("/echo"), Responder::Bridged(tx));
+
+        let client = reqwest::blocking::Client::new();
         let r = client
             .post(format!("{}/echo", server.url()))
             .body("ping")
@@ -562,28 +557,22 @@ mod tests {
         assert_eq!(r.status().as_u16(), 201);
         assert_eq!(r.text().unwrap(), "ping");
 
-        // No route → 404.
-        let r = client
-            .get(format!("{}/missing", server.url()))
+        server.shutdown();
+    }
+
+    #[test]
+    fn bridged_responder_without_receiver_is_unavailable() {
+        let (_rt, ctx) = test_ctx();
+        let server = start(&ctx, None).unwrap();
+        let (tx, rx) = mpsc::channel::<BridgedRequest>(1);
+        drop(rx);
+        server.set_route(None, exact("/gone"), Responder::Bridged(tx));
+
+        let r = reqwest::blocking::Client::new()
+            .get(format!("{}/gone", server.url()))
             .send()
             .unwrap();
-        assert_eq!(r.status().as_u16(), 404);
-
-        // Failing responder → bare 500, error text not leaked to the caller.
-        let r = client
-            .post(format!("{}/boom", server.url()))
-            .send()
-            .unwrap();
-        assert_eq!(r.status().as_u16(), 500);
-        assert!(r.text().unwrap().is_empty(), "500 body must be empty");
-
-        // Recording: the two POSTs are captured per path; headers are lower-cased.
-        assert_eq!(server.request_count(&exact("/voice")), 1);
-        assert_eq!(server.request_count(&exact("/echo")), 1);
-        let req = server.last_request(&exact("/voice")).unwrap();
-        assert_eq!(req.method, "POST");
-        assert_eq!(req.headers.get("x-test").map(String::as_str), Some("abc"));
-        assert_eq!(req.body, r#"{"event":"incoming_call"}"#);
+        assert_eq!(r.status().as_u16(), 503);
 
         server.shutdown();
     }

@@ -52,7 +52,7 @@ fn scenario_file_from_args(args: &[String]) -> Option<PathBuf> {
 #[command(
     name = "ringo-flow",
     version,
-    about = "Telephony scenario test runner for baresip (Rhai scenarios)"
+    about = "Telephony scenario test runner for baresip (JavaScript scenarios)"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -63,8 +63,8 @@ struct Cli {
 enum Commands {
     /// Run a scenario file
     Run {
-        /// Scenario files and/or directories (a directory runs its `*.js` — or
-        /// `*.rhai` on the deprecated Rhai frontend — recursively)
+        /// Scenario files and/or directories (a directory runs its `*.js`
+        /// recursively)
         #[arg(required = true, num_args = 1.., value_hint = ValueHint::AnyPath)]
         paths: Vec<PathBuf>,
         /// Override a variable (repeatable): --set key=value
@@ -117,38 +117,26 @@ enum Commands {
         /// `RINGO_FLOW_INSECURE_HTTP`). Prefer mounting the CA — see the README.
         #[arg(long)]
         insecure_http: bool,
-        /// Scripting frontend; inferred from the file extension (`.js` → js) unless set.
-        #[arg(long, value_enum)]
-        lang: Option<script::Lang>,
+        /// Scripting frontend (only `js`)
+        #[arg(long, value_enum, default_value_t = script::Lang::Js)]
+        lang: script::Lang,
     },
     /// Syntax-check a scenario without running it (no baresip)
     Check {
         /// Path to the scenario file
         #[arg(value_hint = ValueHint::FilePath)]
         file: PathBuf,
-        /// Scripting frontend; inferred from the file extension (`.js` → js) unless set.
-        #[arg(long, value_enum)]
-        lang: Option<script::Lang>,
-    },
-    /// Write an editor definition file for completion/hover: with `--lang js` the
-    /// TypeScript `.d.ts`, or the deprecated Rhai frontend's `.d.rhai`.
-    Definitions {
-        /// Output path (defaults to the docs copy for the chosen language)
-        #[arg(value_hint = ValueHint::FilePath)]
-        out: Option<PathBuf>,
-        /// Scripting frontend (`js`, or the deprecated `rhai` — currently the default)
-        #[arg(long, value_enum, default_value_t = script::Lang::Rhai)]
+        /// Scripting frontend (only `js`)
+        #[arg(long, value_enum, default_value_t = script::Lang::Js)]
         lang: script::Lang,
     },
-    /// Generate the deprecated Rhai frontend's API reference (mdBook), one page per
-    /// section into a directory. The JS API pages are generated from the `.d.ts` by
-    /// TypeDoc (`npm run docs:js`), not here.
-    Docs {
-        /// Output path (defaults to the docs location for the chosen language)
-        #[arg(value_hint = ValueHint::AnyPath)]
+    /// Write the TypeScript `.d.ts` editor definition file for completion/hover
+    Definitions {
+        /// Output path (defaults to the docs copy)
+        #[arg(value_hint = ValueHint::FilePath)]
         out: Option<PathBuf>,
-        /// Scripting frontend (only `rhai` is generated here)
-        #[arg(long, value_enum, default_value_t = script::Lang::Rhai)]
+        /// Scripting frontend (only `js`)
+        #[arg(long, value_enum, default_value_t = script::Lang::Js)]
         lang: script::Lang,
     },
     /// Run as a monitor: scheduled scenario runs + Prometheus metrics over HTTP
@@ -280,31 +268,14 @@ fn main() -> Result<()> {
                 tags: tag,
                 exclude_tags: exclude_tag,
             };
-            let lang = lang.unwrap_or_else(|| script::detect_lang(&paths));
             let result = script::run(lang, &paths, output, overrides, filters, &env_file);
             ringo_core::shutdown();
             result
         }
-        Commands::Check { file, lang } => {
-            let lang = lang.unwrap_or_else(|| script::detect_lang(std::slice::from_ref(&file)));
-            script::check(lang, &file)
-        }
+        Commands::Check { file, lang } => script::check(lang, &file),
         Commands::Definitions { out, lang } => {
-            let out = out.unwrap_or_else(|| {
-                let name = match lang {
-                    script::Lang::Rhai => "ringo-flow.d.rhai",
-                    script::Lang::Js => "ringo-flow.d.ts",
-                };
-                PathBuf::from("docs/src/ringo-flow").join(name)
-            });
+            let out = out.unwrap_or_else(|| PathBuf::from("docs/src/ringo-flow/ringo-flow.d.ts"));
             script::write_definitions(lang, &out)
-        }
-        Commands::Docs { out, lang } => {
-            let out = out.unwrap_or_else(|| match lang {
-                script::Lang::Rhai => PathBuf::from("docs/src/ringo-flow/api"),
-                script::Lang::Js => PathBuf::from("docs/src/ringo-flow/js-api"),
-            });
-            script::write_book_api(lang, &out)
         }
         #[cfg(feature = "server")]
         Commands::Serve {

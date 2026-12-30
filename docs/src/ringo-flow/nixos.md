@@ -58,7 +58,7 @@ Each `monitors.<name>` entry maps 1:1 to a `[[monitor]]` block:
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| `path` | — | Scenario file (`.js`, or a deprecated `.rhai`) or a directory of scenarios. |
+| `path` | — | Scenario file (`.js`) or a directory of scenarios. |
 | `schedule` | `null` | Cron (5- or 6-field); `null` = on-demand only via `POST /run/<name>`. |
 | `timeout` | `null` | Per-monitor timeout override. |
 | `envFile` | `[]` | dotenv files with SIP credentials (see [Secrets](#secrets)). |

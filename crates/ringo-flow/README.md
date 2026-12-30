@@ -85,14 +85,10 @@ Start a scenario with `// @ts-check` to get the same errors from `tsc --noEmit`,
 or author in real TypeScript and transpile — see
 [Writing scenarios](https://davidborzek.github.io/ringo/ringo-flow/writing-scenarios.html).
 
-### Rhai (deprecated)
+### Rhai (removed)
 
-Scenarios used to be written in [Rhai](https://rhai.rs). `.rhai` files still run,
-but the frontend is **deprecated and will be removed** — no usable IDE tooling
-(the Rhai LSP is an unreleased experiment, last touched in 2022), missing language
-features and an unfamiliar syntax. See
-[Rhai frontend](https://davidborzek.github.io/ringo/ringo-flow/rhai.html) for the
-reasons and a migration table.
+The Rhai frontend was removed in 0.15.0. See
+[Migrating from Rhai](https://davidborzek.github.io/ringo/ringo-flow/rhai.html).
 
 ## Security
 

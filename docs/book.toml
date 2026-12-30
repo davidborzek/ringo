@@ -30,8 +30,3 @@ enable = true
 [output.html.fold]
 enable = true
 level = 0
-
-# Some code blocks use `rust` only for highlighting (the deprecated Rhai scripts),
-# so drop the "Run" button that would send them to the Rust Playground.
-[output.html.playground]
-runnable = false

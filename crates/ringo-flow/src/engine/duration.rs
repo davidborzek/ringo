@@ -1,4 +1,4 @@
-//! Duration parsing shared by `await_until`/`default_timeout` (language-neutral).
+//! Duration parsing shared by `until`/`default_timeout` (language-neutral).
 
 use std::time::Duration;
 

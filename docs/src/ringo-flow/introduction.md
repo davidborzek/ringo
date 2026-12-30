@@ -41,9 +41,8 @@ a.hangup();
 - **HTTP** — call backend APIs mid-scenario, and stand up a built-in mock server
   to test webhook-driven call control.
 
-> Scenarios used to be written in [Rhai](https://rhai.rs). That frontend still
-> runs `.rhai` files but is **deprecated and will be removed** — see
-> [Rhai frontend](rhai.md) for the reasons and a migration table.
+> Scenarios used to be written in [Rhai](https://rhai.rs). That frontend was
+> removed in 0.15.0 — see [Migrating from Rhai](rhai.md).
 
 ## Next steps
 
