@@ -4212,9 +4212,9 @@ fn map(array: array, mapper: string) -> Array;
 ///
 /// print(y);       // prints #{"a":2, "b":4, "c":6, "d":8, "e":10}
 ///
-/// let y = x.filter(|k, v| v + k.len());
+/// let y = x.map(|k, v| v + k.len());
 ///
-/// print(y);       // prints #{"a":2, "b":3, "c":5, "d":6, "e":7}
+/// print(y);       // prints #{"a":2, "b":3, "c":4, "d":5, "e":6}
 /// ```
 fn map(map: map, mapper: Fn) -> Map;
 
@@ -4417,10 +4417,12 @@ fn order(array: array) -> Array;
 ///
 /// Any other return value type will yield unpredictable order.
 ///
+/// If the `comparer` function does not implement a [total order](https://en.wikipedia.org/wiki/Total_order),
+/// the resulting order is unspecified.
+///
 /// # Errors
 ///
-/// If the `comparer` function does not implement a [total order](https://en.wikipedia.org/wiki/Total_order),
-/// an error is returned.
+/// The first error raised by the `comparer` function is returned, with the array left unchanged.
 ///
 /// # Example
 ///
@@ -4458,10 +4460,12 @@ fn order(array: array, comparer: Fn) -> Array;
 ///
 /// Any other return value type will yield unpredictable order.
 ///
+/// If the `comparer` function does not implement a [total order](https://en.wikipedia.org/wiki/Total_order),
+/// the resulting order is unspecified.
+///
 /// # Errors
 ///
-/// If the `comparer` function does not implement a [total order](https://en.wikipedia.org/wiki/Total_order),
-/// an error is returned.
+/// The first error raised by the `comparer` function is returned, with the array left unchanged.
 ///
 /// # Example
 ///
@@ -4561,7 +4565,7 @@ fn pad(string: string, len: int, character: char) -> ();
 
 /// Pad the string to at least the specified number of characters with the specified string.
 ///
-/// If `len` ≤ length of string, no padding is done.
+/// If `len` ≤ length of string, or `padding` is empty, no padding is done.
 ///
 /// # Example
 ///
@@ -6631,10 +6635,12 @@ fn sort(array: array, comparer: string) -> ();
 ///
 /// Any other return value type will yield unpredictable order.
 ///
+/// If the `comparer` function does not implement a [total order](https://en.wikipedia.org/wiki/Total_order),
+/// the resulting order is unspecified.
+///
 /// # Errors
 ///
-/// If the `comparer` function does not implement a [total order](https://en.wikipedia.org/wiki/Total_order),
-/// an error is returned.
+/// The first error raised by the `comparer` function is returned, with the array left unchanged.
 ///
 /// # Example
 ///
@@ -6672,10 +6678,12 @@ fn sort(array: array, comparer: Fn) -> ();
 ///
 /// Any other return value type will yield unpredictable order.
 ///
+/// If the `comparer` function does not implement a [total order](https://en.wikipedia.org/wiki/Total_order),
+/// the resulting order is unspecified.
+///
 /// # Errors
 ///
-/// If the `comparer` function does not implement a [total order](https://en.wikipedia.org/wiki/Total_order),
-/// an error is returned.
+/// The first error raised by the `comparer` function is returned, with the array left unchanged.
 ///
 /// # Example
 ///
