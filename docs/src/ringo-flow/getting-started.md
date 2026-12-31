@@ -93,14 +93,14 @@ SIP_DOMAIN=example.com A_USER=alice A_PASS=… B_USER=bob B_PASS=… \
 
 ```sh
 ringo-flow run scenario.js     # one file
-ringo-flow run scenarios/      # a directory (all *.js, recursively)
+ringo-flow run scenarios/      # a directory (all *.js/*.ts, recursively)
 ringo-flow check scenario.js   # syntax-check only (no SIP traffic)
 ```
 
 The exit code is non-zero if any scenario fails.
 
-Scenarios are JavaScript (`.js`). Old `.rhai` scenarios no longer run — see
-[Migrating from Rhai](rhai.md).
+Scenarios are JavaScript or TypeScript (`.js`/`.ts`). Old `.rhai` scenarios no
+longer run — see [Migrating from Rhai](rhai.md).
 
 ## Editor support
 

@@ -301,8 +301,19 @@ where
 /// Resolves ES-module specifiers on the real filesystem using absolute paths, so
 /// `import`s work regardless of the process cwd. Relative specifiers (`./`, `../`)
 /// resolve against the importing module's directory; bare or absolute specifiers are
-/// taken as given. A missing `.js` extension is implied.
+/// taken as given. Without an extension `.ts` then `.js` is tried, and a `.js`
+/// specifier falls back to a sibling `.ts` (how `tsc`-style imports name TS files).
 struct FsResolver;
+
+/// The file a module specifier refers to, trying the scenario extensions.
+fn module_file(target: &Path) -> Option<PathBuf> {
+    let candidates = match target.extension().and_then(|e| e.to_str()) {
+        None => vec![target.with_extension("ts"), target.with_extension("js")],
+        Some("js") => vec![target.to_path_buf(), target.with_extension("ts")],
+        Some(_) => vec![target.to_path_buf()],
+    };
+    candidates.into_iter().find(|p| p.is_file())
+}
 
 impl Resolver for FsResolver {
     fn resolve<'js>(
@@ -320,14 +331,10 @@ impl Resolver for FsResolver {
         } else {
             PathBuf::from(name)
         };
-        let target = if target.extension().is_some() {
-            target
-        } else {
-            target.with_extension("js")
-        };
-        std::fs::canonicalize(&target)
+        module_file(&target)
+            .and_then(|p| std::fs::canonicalize(p).ok())
             .map(|p| p.to_string_lossy().into_owned())
-            .map_err(|_| JsError::new_resolving(base.to_string(), name.to_string()))
+            .ok_or_else(|| JsError::new_resolving(base.to_string(), name.to_string()))
     }
 }
 
@@ -341,8 +348,12 @@ impl Loader for FsLoader {
         name: &str,
         _attrs: Option<ImportAttributes<'js>>,
     ) -> rquickjs::Result<Module<'js, Declared>> {
-        let source = std::fs::read(name).map_err(|_| JsError::new_loading(name.to_string()))?;
-        Module::declare(ctx.clone(), name, source)
+        let path = Path::new(name);
+        let source =
+            std::fs::read_to_string(path).map_err(|_| JsError::new_loading(name.to_string()))?;
+        let source = super::ts::to_js(path, &source)
+            .map_err(|e| JsError::new_loading_message(name.to_string(), e.to_string()))?;
+        Module::declare(ctx.clone(), name, source.into_owned())
     }
 }
 

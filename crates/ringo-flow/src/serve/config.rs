@@ -61,7 +61,7 @@ impl Default for MetricsConfig {
 pub struct MonitorConfig {
     /// Unique name — the `monitor` metric label and the `/run/<name>` path.
     pub name: String,
-    /// Path to the `.js` scenario file or a directory of them.
+    /// Path to the `.js`/`.ts` scenario file or a directory of them.
     pub path: PathBuf,
     /// Cron schedule (5- or 6-field). Omit to only run on demand via `/run`.
     #[serde(default)]

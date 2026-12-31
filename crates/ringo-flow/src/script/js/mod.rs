@@ -1,4 +1,4 @@
-//! QuickJS (`rquickjs`) scripting frontend: compiles `.js` scenarios and drives
+//! QuickJS (`rquickjs`) scripting frontend: compiles `.js`/`.ts` scenarios and drives
 //! them through the neutral [`crate::engine`] via [`JsHost`](host::JsHost). The
 //! whole script runs on a `spawn_blocking` thread (verbs `block_on`); QuickJS is
 //! single-threaded/sync, which fits exactly. A minimal spike — see the crate-level
@@ -8,6 +8,7 @@ mod bindings;
 mod convert;
 mod dsl;
 mod host;
+mod ts;
 mod tsgen;
 
 /// Banner prepended to the generated `.d.ts`, explaining where it comes from.
@@ -39,11 +40,11 @@ use std::time::Duration;
 /// Built-in `until` timeout when no per-call argument sets one.
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Names registered via `scenario("name", …)` in a `.js` file, for `--scenario`
+/// Names registered via `scenario("name", …)` in a `.js`/`.ts` file, for `--scenario`
 /// shell completion (empty for any other extension). A lightweight regex scan — no
 /// JS eval, so it never starts baresip.
 pub fn scenario_names(path: &Path) -> Vec<String> {
-    if !path.extension().is_some_and(|e| e == "js") {
+    if !ts::is_scenario(path) {
         return Vec::new();
     }
     let Ok(src) = std::fs::read_to_string(path) else {
@@ -53,13 +54,14 @@ pub fn scenario_names(path: &Path) -> Vec<String> {
     re.captures_iter(&src).map(|c| c[1].to_string()).collect()
 }
 
-/// Syntax-check a `.js` scenario without running it (no baresip). Evals the
+/// Syntax-check a `.js`/`.ts` scenario without running it (no baresip). Evals the
 /// top-level against the full context: `scenario(...)` bodies are only registered
 /// (not called), so a scenario file starts no agents. Reports parse/runtime
 /// errors in the top-level pass.
 pub fn check(path: &Path) -> Result<()> {
     reject_rhai(path)?;
-    let src = std::fs::read_to_string(path).with_context(|| format!("read {}", path.display()))?;
+    ts::reject_declaration(path)?;
+    let src = read_scenario(path)?;
     let rt = tokio::runtime::Builder::new_current_thread().build()?;
     let reporter: Box<dyn Reporter + Send> = Box::new(Human::new(Level::Quiet));
     let ctx = Arc::new(Ctx::new(rt.handle().clone(), reporter, DEFAULT_TIMEOUT));
@@ -81,7 +83,7 @@ pub fn check(path: &Path) -> Result<()> {
     }
 }
 
-/// Run `.js` scenario files. Each file is its own program (own runtime/context,
+/// Run `.js`/`.ts` scenario files. Each file is its own program (own runtime/context,
 /// own scenarios), run in sequence with sessions reset between them. `overrides`
 /// (`--set`) apply to every file; `env_files` (`--env-file`, later wins) plus a
 /// per-file sibling `<stem>.env` feed `env(...)`.
@@ -114,8 +116,7 @@ pub fn run(
                 if let Some(sibling) = &sibling {
                     crate::script::dotenv::merge_dotenv(sibling, &mut env)?;
                 }
-                let source = std::fs::read_to_string(&path)
-                    .with_context(|| format!("read {}", path.display()))?;
+                let source = read_scenario(&path)?;
                 host::JsHost::new(
                     ctx,
                     source,
@@ -139,15 +140,22 @@ fn base_dir(path: &Path) -> PathBuf {
         .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
 }
 
+/// A scenario's source as QuickJS runs it: `.ts` is type-stripped, the rest as-is.
+fn read_scenario(path: &Path) -> Result<String> {
+    let source =
+        std::fs::read_to_string(path).with_context(|| format!("read {}", path.display()))?;
+    Ok(ts::to_js(path, &source)?.into_owned())
+}
+
 /// What a set of CLI paths expands to.
 struct Collected {
-    /// The `.js` scenario files to run, sorted and deduplicated.
+    /// The `.js`/`.ts` scenario files to run, sorted and deduplicated.
     js: Vec<PathBuf>,
     /// `.rhai` files found while walking directories; skipped, not run.
     skipped_rhai: Vec<PathBuf>,
 }
 
-/// Expand paths into `.js` files (a directory is walked recursively).
+/// Expand paths into `.js`/`.ts` files (a directory is walked recursively).
 fn collect_files(paths: &[PathBuf]) -> Result<Collected> {
     let mut files = Vec::new();
     let mut skipped_rhai = Vec::new();
@@ -156,6 +164,7 @@ fn collect_files(paths: &[PathBuf]) -> Result<Collected> {
             collect_dir(p, &mut files, &mut skipped_rhai)?;
         } else {
             reject_rhai(p)?;
+            ts::reject_declaration(p)?;
             files.push(p.clone());
         }
     }
@@ -166,7 +175,7 @@ fn collect_files(paths: &[PathBuf]) -> Result<Collected> {
         if let Some(first) = skipped_rhai.first() {
             reject_rhai(first)?;
         }
-        bail!("no .js scenario files found");
+        bail!("no .js or .ts scenario files found");
     }
     Ok(Collected {
         js: files,
@@ -179,7 +188,7 @@ fn collect_dir(dir: &Path, out: &mut Vec<PathBuf>, skipped_rhai: &mut Vec<PathBu
         let path = entry?.path();
         if path.is_dir() {
             collect_dir(&path, out, skipped_rhai)?;
-        } else if path.extension().is_some_and(|e| e == "js") {
+        } else if ts::is_scenario(&path) {
             out.push(path);
         } else if is_rhai(&path) {
             skipped_rhai.push(path);
@@ -207,6 +216,7 @@ fn skipped_rhai_warning(skipped: &[PathBuf]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::{ScenarioResult, ScriptHost, TopLevel};
 
     /// A unique temp dir for one test (no external tempfile dep).
     fn temp_dir(tag: &str) -> PathBuf {
@@ -259,6 +269,89 @@ mod tests {
         assert_eq!(collected.skipped_rhai, vec![dir.join("b.rhai")]);
         let warning = skipped_rhai_warning(&collected.skipped_rhai).unwrap();
         assert!(warning.contains("b.rhai"), "{warning}");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn collect_dir_picks_up_ts_and_skips_declaration_files() {
+        let dir = temp_dir("collect-ts");
+        std::fs::write(dir.join("a.js"), "").unwrap();
+        std::fs::write(dir.join("b.ts"), "").unwrap();
+        // A `.d.ts` sitting next to the scenarios is editor types, not a scenario.
+        std::fs::write(dir.join("ringo-flow.d.ts"), "").unwrap();
+
+        let collected = collect_files(std::slice::from_ref(&dir)).unwrap();
+        assert_eq!(collected.js, vec![dir.join("a.js"), dir.join("b.ts")]);
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn collect_files_rejects_explicit_declaration_file() {
+        let dir = temp_dir("collect-dts");
+        let dts = dir.join("ringo-flow.d.ts");
+        std::fs::write(&dts, "declare const x: number;").unwrap();
+
+        let err = collect_files(std::slice::from_ref(&dts))
+            .err()
+            .expect("explicit .d.ts must be rejected")
+            .to_string();
+        assert!(err.contains("declaration file"), "{err}");
+        let err = check(&dts).unwrap_err().to_string();
+        assert!(err.contains("declaration file"), "{err}");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn ts_entry_runs_sibling_helpers_ts_imported_via_js_specifier() {
+        let dir = temp_dir("ts-import");
+        std::fs::write(
+            dir.join("helpers.ts"),
+            "export const answer = (): number => 42;\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("main.ts"),
+            "import { answer } from \"./helpers.js\";\n\
+             scenario(\"helpers import\", () => {\n\
+               if (answer() !== 42) throw new Error(\"helpers.ts did not run\");\n\
+             });\n",
+        )
+        .unwrap();
+
+        // The full run path: type-stripped entry + FsResolver/FsLoader importing the
+        // sibling `helpers.ts` through the tsc-style `./helpers.js` specifier.
+        let entry = dir.join("main.ts");
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let reporter: Box<dyn Reporter + Send> = Box::new(Human::new(Level::Quiet));
+        let ctx = Arc::new(Ctx::new(rt.handle().clone(), reporter, DEFAULT_TIMEOUT));
+        let mut host = host::JsHost::new(
+            ctx,
+            read_scenario(&entry).unwrap(),
+            entry.display().to_string(),
+            Arc::new(Mutex::new(HashMap::new())),
+            HashMap::new(),
+            base_dir(&entry),
+        )
+        .unwrap();
+        match host.run_top_level() {
+            TopLevel::Suite {
+                scenarios,
+                top_error,
+            } => {
+                assert!(top_error.is_none(), "top-level error: {top_error:?}");
+                assert_eq!(scenarios.len(), 1);
+            }
+            other => panic!("expected Suite, got {other:?}"),
+        }
+        assert!(
+            matches!(host.run_scenario("helpers import"), ScenarioResult::Passed),
+            "scenario should pass — the imported helpers.ts actually ran"
+        );
 
         std::fs::remove_dir_all(&dir).ok();
     }

@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "lib": ["ES2022"],
+    "types": [],
+    // Same reason as jsconfig.json: scenarios run as ES modules, each file its
+    // own scope.
+    "moduleDetection": "force",
+    // Mirror the runtime's type stripping: tsc flags the same non-erasable
+    // syntax (enum, parameter properties, …) that `ringo-flow run` rejects.
+    "erasableSyntaxOnly": true
+  },
+  "files": [
+    "../../../docs/src/ringo-flow/ringo-flow.d.ts",
+    "two-party.ts"
+  ]
+}

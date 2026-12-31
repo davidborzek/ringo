@@ -52,7 +52,7 @@ fn scenario_file_from_args(args: &[String]) -> Option<PathBuf> {
 #[command(
     name = "ringo-flow",
     version,
-    about = "Telephony scenario test runner for baresip (JavaScript scenarios)"
+    about = "Telephony scenario test runner for baresip (JavaScript/TypeScript scenarios)"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -63,7 +63,7 @@ struct Cli {
 enum Commands {
     /// Run a scenario file
     Run {
-        /// Scenario files and/or directories (a directory runs its `*.js`
+        /// Scenario files and/or directories (a directory runs its `*.js`/`*.ts`
         /// recursively)
         #[arg(required = true, num_args = 1.., value_hint = ValueHint::AnyPath)]
         paths: Vec<PathBuf>,
@@ -117,7 +117,7 @@ enum Commands {
         /// `RINGO_FLOW_INSECURE_HTTP`). Prefer mounting the CA — see the README.
         #[arg(long)]
         insecure_http: bool,
-        /// Scripting frontend (only `js`)
+        /// Scripting frontend (only `js`: JavaScript/TypeScript)
         #[arg(long, value_enum, default_value_t = script::Lang::Js)]
         lang: script::Lang,
     },
@@ -126,7 +126,7 @@ enum Commands {
         /// Path to the scenario file
         #[arg(value_hint = ValueHint::FilePath)]
         file: PathBuf,
-        /// Scripting frontend (only `js`)
+        /// Scripting frontend (only `js`: JavaScript/TypeScript)
         #[arg(long, value_enum, default_value_t = script::Lang::Js)]
         lang: script::Lang,
     },
@@ -135,7 +135,7 @@ enum Commands {
         /// Output path (defaults to the docs copy)
         #[arg(value_hint = ValueHint::FilePath)]
         out: Option<PathBuf>,
-        /// Scripting frontend (only `js`)
+        /// Scripting frontend (only `js`: JavaScript/TypeScript)
         #[arg(long, value_enum, default_value_t = script::Lang::Js)]
         lang: script::Lang,
     },

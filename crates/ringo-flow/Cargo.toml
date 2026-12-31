@@ -38,6 +38,12 @@ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"
 # runs them concurrently; `loader` enables ES-module `import` of helper files;
 # classes/properties/macro back the embedding.
 rquickjs = { version = "0.15", features = ["classes", "properties", "macro", "futures", "loader"] }
+# TypeScript by type stripping (erasable syntax only). Pinned exactly: the
+# swc_next crates are pre-1.0 and change their API between minors.
+swc_next_type_strip = "=0.13.0"
+swc_next_ecma_parser = "=0.13.0"
+swc_next_ecma_ast = "=0.13.0"
+swc_next_allocator = "=0.13.0"
 # Drives the QuickJS async event loop on the (non-tokio) scenario thread, so the
 # engine's existing sync `block_on` verbs keep working without a nested-runtime panic.
 futures-executor = "0.3"
